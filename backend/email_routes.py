@@ -126,11 +126,11 @@ async def delete_email(
     
     if email["folder"] == "trash":
         # Permanently delete if already in trash
-        await db.emails.delete_one({"id": email_id, "user_id": user_id})
+        await db_conn.emails.delete_one({"id": email_id, "user_id": user_id})
         return {"message": "Email permanently deleted"}
     else:
         # Move to trash
-        await db.emails.update_one(
+        await db_conn.emails.update_one(
             {"id": email_id, "user_id": user_id},
             {"$set": {"folder": "trash"}}
         )
