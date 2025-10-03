@@ -82,7 +82,7 @@ async def create_email(
     )
     
     # Save to database
-    result = await db.emails.insert_one(email.dict())
+    result = await db_conn.emails.insert_one(email.dict())
     
     return EmailResponse(**email.dict())
 
