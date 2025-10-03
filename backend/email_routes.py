@@ -34,7 +34,8 @@ async def get_emails(
         ]
     
     # Get emails with sorting
-    emails_cursor = db.emails.find(query).sort("created_at", -1).skip(skip).limit(limit)
+    db_conn = get_db()
+    emails_cursor = db_conn.emails.find(query).sort("created_at", -1).skip(skip).limit(limit)
     emails = await emails_cursor.to_list(length=limit)
     
     return [EmailResponse(**email) for email in emails]
