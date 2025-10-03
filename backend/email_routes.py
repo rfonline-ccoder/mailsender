@@ -62,7 +62,8 @@ async def create_email(
     """Create/send a new email."""
     
     # Get current user info
-    user = await db.users.find_one({"id": user_id})
+    db_conn = get_db()
+    user = await db_conn.users.find_one({"id": user_id})
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
     
