@@ -233,6 +233,6 @@ async def forward_email(
     )
     
     # Save to database
-    await db.emails.insert_one(forward_email.dict())
+    await db_conn.emails.insert_one(forward_email.dict())
     
     return EmailResponse(**forward_email.dict())
