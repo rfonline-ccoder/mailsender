@@ -141,12 +141,13 @@ async def delete_email(
 async def get_folder_counts(user_id: str = Depends(get_current_user_id)):
     """Get email counts for each folder."""
     
+    db_conn = get_db()
     pipeline = [
         {"$match": {"user_id": user_id}},
         {"$group": {"_id": "$folder", "count": {"$sum": 1}}}
     ]
     
-    result = await db.emails.aggregate(pipeline).to_list(length=None)
+    result = await db_conn.emails.aggregate(pipeline).to_list(length=None)
     
     # Ensure all folders are represented
     folders = ["inbox", "sent", "drafts", "trash"]
