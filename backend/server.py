@@ -61,6 +61,7 @@ app.include_router(api_router)
 app.include_router(email_router)
 app.include_router(user_router)
 app.include_router(file_router)
+app.include_router(drafts_router)
 
 app.add_middleware(
     CORSMiddleware,
