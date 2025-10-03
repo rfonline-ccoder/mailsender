@@ -5,17 +5,23 @@ import { Textarea } from './ui/textarea';
 import { Label } from './ui/label';
 import { Card } from './ui/card';
 import { Badge } from './ui/badge';
-import { Send, Save, Paperclip, X } from 'lucide-react';
+import { Alert, AlertDescription } from './ui/alert';
+import { Send, Save, Paperclip, X, Upload } from 'lucide-react';
 import { useEmail } from '../contexts/EmailContext';
 import { useLanguage } from '../contexts/LanguageContext';
 import { useToast } from '../hooks/use-toast';
+import axios from 'axios';
 
-const ComposeEmail = ({ onCancel }) => {
-  const [to, setTo] = useState('');
-  const [subject, setSubject] = useState('');
-  const [body, setBody] = useState('');
+const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
+
+const ComposeEmail = ({ onCancel, replyTo = null }) => {
+  const [to, setTo] = useState(replyTo?.from_email || '');
+  const [subject, setSubject] = useState(replyTo ? `Re: ${replyTo.subject}` : '');
+  const [body, setBody] = useState(replyTo ? `\n\n--- Original Message ---\nFrom: ${replyTo.from_name} <${replyTo.from_email}>\nDate: ${new Date(replyTo.created_at).toLocaleString()}\nSubject: ${replyTo.subject}\n\n${replyTo.body}` : '');
   const [attachments, setAttachments] = useState([]);
   const [sending, setSending] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [error, setError] = useState('');
   const { sendEmail, saveDraft } = useEmail();
   const { t } = useLanguage();
   const { toast } = useToast();
@@ -24,58 +30,135 @@ const ComposeEmail = ({ onCancel }) => {
     e.preventDefault();
     
     if (!to || !subject || !body) {
-      toast({
-        title: "Error",
-        description: "Please fill in all required fields",
-        variant: "destructive"
-      });
+      setError("Please fill in all required fields");
       return;
     }
 
     setSending(true);
+    setError('');
     
-    // Имитация отправки
-    setTimeout(() => {
-      sendEmail({ to, subject, body, attachments });
+    const result = await sendEmail({ 
+      to, 
+      subject, 
+      body, 
+      attachments: attachments.map(att => att.filename) 
+    });
+    
+    if (result.success) {
       toast({
         title: "Success",
         description: "Email sent successfully!"
       });
       onCancel();
-      setSending(false);
-    }, 1000);
+    } else {
+      setError(result.error);
+    }
+    
+    setSending(false);
   };
 
-  const handleSaveDraft = () => {
-    if (to || subject || body) {
-      saveDraft({ to, subject, body, attachments });
+  const handleSaveDraft = async () => {
+    if (!to && !subject && !body) {
+      toast({
+        title: "Nothing to save",
+        description: "Please write something before saving draft"
+      });
+      return;
+    }
+
+    const result = await saveDraft({ 
+      to, 
+      subject, 
+      body, 
+      attachments: attachments.map(att => att.filename) 
+    });
+    
+    if (result.success) {
       toast({
         title: "Success",
         description: "Draft saved successfully!"
       });
       onCancel();
+    } else {
+      toast({
+        title: "Error",
+        description: result.error,
+        variant: "destructive"
+      });
     }
   };
 
-  const handleFileAttachment = () => {
-    // Имитация прикрепления файла
-    const fileName = `document_${Date.now()}.pdf`;
-    setAttachments(prev => [...prev, fileName]);
-    toast({
-      title: "File attached",
-      description: `${fileName} has been attached`
-    });
+  const handleFileUpload = async (event) => {
+    const files = Array.from(event.target.files);
+    
+    if (files.length === 0) return;
+    
+    setUploading(true);
+    
+    try {
+      const formData = new FormData();
+      files.forEach(file => {
+        formData.append('files', file);
+      });
+
+      const response = await axios.post(`${BACKEND_URL}/api/files/upload`, formData, {
+        headers: {
+          'Content-Type': 'multipart/form-data',
+        },
+      });
+
+      const uploadedFiles = response.data.files;
+      setAttachments(prev => [...prev, ...uploadedFiles]);
+      
+      toast({
+        title: "Success",
+        description: `${uploadedFiles.length} file(s) uploaded successfully`
+      });
+    } catch (error) {
+      const errorMsg = error.response?.data?.detail || 'Failed to upload files';
+      toast({
+        title: "Upload Error",
+        description: errorMsg,
+        variant: "destructive"
+      });
+    } finally {
+      setUploading(false);
+    }
   };
 
-  const removeAttachment = (index) => {
-    setAttachments(prev => prev.filter((_, i) => i !== index));
+  const removeAttachment = async (index) => {
+    const attachment = attachments[index];
+    
+    try {
+      await axios.delete(`${BACKEND_URL}/api/files/delete/${attachment.filename}`);
+      setAttachments(prev => prev.filter((_, i) => i !== index));
+      
+      toast({
+        title: "File removed",
+        description: `${attachment.original_name} removed successfully`
+      });
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to remove file",
+        variant: "destructive"
+      });
+    }
   };
 
   return (
     <div className="flex-1 bg-[#0A0A0A] overflow-y-auto">
       <div className="p-6 max-w-4xl mx-auto">
         <Card className="bg-[#1C2526] border-[#00FF88] p-6">
-          <h2 className="text-2xl font-bold text-white mb-6">{t('compose')}</h2>
+          <h2 className="text-2xl font-bold text-white mb-6">
+            {replyTo ? `${t('reply')}: ${replyTo.subject}` : t('compose')}
+          </h2>
+          
+          {error && (
+            <Alert className="mb-4 border-red-500 bg-red-500/10">
+              <AlertDescription className="text-red-400">{error}</AlertDescription>
+            </Alert>
+          )}
           
           <form onSubmit={handleSend} className="space-y-6">
             {/* To Field */}
@@ -113,16 +196,36 @@ const ComposeEmail = ({ onCancel }) => {
             <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <Label className="text-white font-medium">{t('attachFiles')}</Label>
-                <Button
-                  type="button"
-                  onClick={handleFileAttachment}
-                  variant="outline"
-                  size="sm"
-                  className="border-[#00B7EB] text-[#00B7EB] hover:bg-[#00B7EB] hover:text-black transition-colors"
-                >
-                  <Paperclip className="w-4 h-4 mr-2" />
-                  Attach File
-                </Button>
+                <div className="flex items-center space-x-2">
+                  <input
+                    type="file"
+                    multiple
+                    onChange={handleFileUpload}
+                    className="hidden"
+                    id="file-upload"
+                    disabled={uploading}
+                  />
+                  <Button
+                    type="button"
+                    onClick={() => document.getElementById('file-upload').click()}
+                    variant="outline"
+                    size="sm"
+                    className="border-[#00B7EB] text-[#00B7EB] hover:bg-[#00B7EB] hover:text-black transition-colors"
+                    disabled={uploading}
+                  >
+                    {uploading ? (
+                      <div className="flex items-center space-x-1">
+                        <div className="w-3 h-3 border-2 border-current border-t-transparent rounded-full animate-spin"></div>
+                        <span>Uploading...</span>
+                      </div>
+                    ) : (
+                      <>
+                        <Paperclip className="w-4 h-4 mr-2" />
+                        Attach Files
+                      </>
+                    )}
+                  </Button>
+                </div>
               </div>
               
               {attachments.length > 0 && (
@@ -131,13 +234,13 @@ const ComposeEmail = ({ onCancel }) => {
                     <Badge
                       key={index}
                       variant="outline"
-                      className="border-[#00FF88] text-[#00FF88] pr-1"
+                      className="border-[#00FF88] text-[#00FF88] pr-1 flex items-center"
                     >
-                      <span className="mr-2">{attachment}</span>
+                      <span className="mr-2 truncate max-w-32">{attachment.original_name}</span>
                       <button
                         type="button"
                         onClick={() => removeAttachment(index)}
-                        className="hover:bg-red-500 hover:text-white rounded-full p-1 transition-colors"
+                        className="hover:bg-red-500 hover:text-white rounded-full p-1 transition-colors ml-1"
                       >
                         <X className="w-3 h-3" />
                       </button>
@@ -169,7 +272,7 @@ const ComposeEmail = ({ onCancel }) => {
                 <Button
                   type="submit"
                   className="bg-gradient-to-r from-[#00FF88] to-[#00B7EB] text-black font-semibold hover:from-[#00B7EB] hover:to-[#00FF88] transition-all duration-300"
-                  disabled={sending}
+                  disabled={sending || uploading}
                 >
                   {sending ? (
                     <>
@@ -189,6 +292,7 @@ const ComposeEmail = ({ onCancel }) => {
                   onClick={handleSaveDraft}
                   variant="outline"
                   className="border-[#00B7EB] text-[#00B7EB] hover:bg-[#00B7EB] hover:text-black transition-colors"
+                  disabled={sending || uploading}
                 >
                   <Save className="w-4 h-4 mr-2" />
                   {t('saveDraft')}

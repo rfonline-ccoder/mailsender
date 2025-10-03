@@ -152,3 +152,79 @@ async def get_folder_counts(user_id: str = Depends(get_current_user_id)):
         folder_counts.append(FolderCount(folder=folder, count=count))
     
     return folder_counts
+
+@router.post("/{email_id}/reply", response_model=EmailResponse)
+async def reply_to_email(
+    email_id: str,
+    reply_data: EmailCreate,
+    user_id: str = Depends(get_current_user_id)
+):
+    """Reply to an email."""
+    
+    # Get original email
+    original_email = await db.emails.find_one({"id": email_id, "user_id": user_id})
+    if not original_email:
+        raise HTTPException(status_code=404, detail="Original email not found")
+    
+    # Get current user info
+    user = await db.users.find_one({"id": user_id})
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    
+    # Create reply email
+    reply_email = Email(
+        from_email=user["email"],
+        from_name=user["name"],
+        to_email=original_email["from_email"],
+        to_name=original_email["from_name"],
+        subject=f"Re: {original_email['subject']}" if not original_email['subject'].startswith('Re:') else original_email['subject'],
+        body=reply_data.body,
+        folder="sent",
+        is_read=True,
+        attachments=reply_data.attachments or [],
+        user_id=user_id
+    )
+    
+    # Save to database
+    await db.emails.insert_one(reply_email.dict())
+    
+    return EmailResponse(**reply_email.dict())
+
+@router.post("/{email_id}/forward", response_model=EmailResponse)
+async def forward_email(
+    email_id: str,
+    forward_data: EmailCreate,
+    user_id: str = Depends(get_current_user_id)
+):
+    """Forward an email."""
+    
+    # Get original email
+    original_email = await db.emails.find_one({"id": email_id, "user_id": user_id})
+    if not original_email:
+        raise HTTPException(status_code=404, detail="Original email not found")
+    
+    # Get current user info
+    user = await db.users.find_one({"id": user_id})
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    
+    # Create forwarded email with original content
+    forwarded_body = f"{forward_data.body}\n\n--- Forwarded Message ---\nFrom: {original_email['from_name']} <{original_email['from_email']}>\nDate: {original_email['created_at']}\nSubject: {original_email['subject']}\n\n{original_email['body']}"
+    
+    forward_email = Email(
+        from_email=user["email"],
+        from_name=user["name"],
+        to_email=forward_data.to_email,
+        to_name=forward_data.to_name,
+        subject=f"Fwd: {original_email['subject']}" if not original_email['subject'].startswith('Fwd:') else original_email['subject'],
+        body=forwarded_body,
+        folder="sent",
+        is_read=True,
+        attachments=forward_data.attachments or [],
+        user_id=user_id
+    )
+    
+    # Save to database
+    await db.emails.insert_one(forward_email.dict())
+    
+    return EmailResponse(**forward_email.dict())

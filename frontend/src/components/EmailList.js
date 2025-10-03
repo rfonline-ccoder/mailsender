@@ -2,12 +2,13 @@ import React from 'react';
 import { Card } from './ui/card';
 import { Badge } from './ui/badge';
 import { Avatar, AvatarFallback } from './ui/avatar';
-import { Paperclip, Star } from 'lucide-react';
+import { Paperclip, Star, Loader2 } from 'lucide-react';
+import { Alert, AlertDescription } from './ui/alert';
 import { useEmail } from '../contexts/EmailContext';
 import { useLanguage } from '../contexts/LanguageContext';
 
 const EmailList = () => {
-  const { emails, selectedEmail, setSelectedEmail, markAsRead } = useEmail();
+  const { emails, selectedEmail, setSelectedEmail, markAsRead, loading, error } = useEmail();
   const { t } = useLanguage();
 
   const formatDate = (dateString) => {
@@ -24,10 +25,10 @@ const EmailList = () => {
     }
   };
 
-  const handleEmailClick = (email) => {
+  const handleEmailClick = async (email) => {
     setSelectedEmail(email);
-    if (!email.isRead) {
-      markAsRead(email.id);
+    if (!email.is_read) {
+      await markAsRead(email.id);
     }
   };
 
@@ -39,6 +40,27 @@ const EmailList = () => {
       .toUpperCase()
       .slice(0, 2);
   };
+
+  if (loading) {
+    return (
+      <div className="flex-1 flex items-center justify-center">
+        <div className="text-center text-gray-400">
+          <Loader2 className="w-8 h-8 animate-spin mx-auto mb-4 text-[#00FF88]" />
+          <p>Loading emails...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="flex-1 p-4">
+        <Alert className="border-red-500 bg-red-500/10">
+          <AlertDescription className="text-red-400">{error}</AlertDescription>
+        </Alert>
+      </div>
+    );
+  }
 
   if (emails.length === 0) {
     return (
@@ -61,7 +83,7 @@ const EmailList = () => {
             className={`p-4 cursor-pointer transition-all duration-200 border ${
               selectedEmail?.id === email.id
                 ? 'bg-[#00FF88] border-[#00FF88] text-black'
-                : email.isRead 
+                : email.is_read 
                   ? 'bg-[#1C2526] border-[#00B7EB] text-white hover:border-[#00FF88]'
                   : 'bg-[#1C2526] border-[#00FF88] text-white hover:bg-[#2A3132]'
             }`}
@@ -75,7 +97,7 @@ const EmailList = () => {
                     ? 'bg-black text-[#00FF88]'
                     : 'bg-[#00FF88] text-black'
                 } font-semibold`}>
-                  {getInitials(email.fromName)}
+                  {getInitials(email.from_name)}
                 </AvatarFallback>
               </Avatar>
 
@@ -84,16 +106,16 @@ const EmailList = () => {
                 <div className="flex items-center justify-between mb-1">
                   <div className="flex items-center space-x-2">
                     <span className={`font-semibold truncate ${
-                      !email.isRead && selectedEmail?.id !== email.id ? 'text-[#00FF88]' : ''
+                      !email.is_read && selectedEmail?.id !== email.id ? 'text-[#00FF88]' : ''
                     }`}>
-                      {email.fromName}
+                      {email.from_name}
                     </span>
-                    {email.isImportant && (
+                    {email.is_important && (
                       <Star className={`w-4 h-4 ${
                         selectedEmail?.id === email.id ? 'text-black' : 'text-[#00FF88]'
                       }`} fill="currentColor" />
                     )}
-                    {email.attachments.length > 0 && (
+                    {email.attachments && email.attachments.length > 0 && (
                       <Paperclip className={`w-4 h-4 ${
                         selectedEmail?.id === email.id ? 'text-black' : 'text-[#00B7EB]'
                       }`} />
@@ -102,12 +124,12 @@ const EmailList = () => {
                   <span className={`text-sm ${
                     selectedEmail?.id === email.id ? 'text-black' : 'text-gray-400'
                   }`}>
-                    {formatDate(email.date)}
+                    {formatDate(email.created_at)}
                   </span>
                 </div>
                 
                 <div className={`font-medium mb-1 truncate ${
-                  !email.isRead && selectedEmail?.id !== email.id ? 'text-white' : ''
+                  !email.is_read && selectedEmail?.id !== email.id ? 'text-white' : ''
                 }`}>
                   {email.subject}
                 </div>
@@ -120,7 +142,7 @@ const EmailList = () => {
               </div>
 
               {/* Unread indicator */}
-              {!email.isRead && selectedEmail?.id !== email.id && (
+              {!email.is_read && selectedEmail?.id !== email.id && (
                 <div className="w-2 h-2 bg-[#00FF88] rounded-full"></div>
               )}
             </div>

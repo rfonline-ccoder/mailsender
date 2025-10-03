@@ -1,15 +1,48 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Button } from './ui/button';
 import { Card } from './ui/card';
 import { Avatar, AvatarFallback } from './ui/avatar';
 import { Badge } from './ui/badge';
-import { Reply, Forward, Trash2, Paperclip, Download } from 'lucide-react';
+import { Alert, AlertDescription } from './ui/alert';
+import { Reply, Forward, Trash2, Download, ExternalLink } from 'lucide-react';
 import { useEmail } from '../contexts/EmailContext';
 import { useLanguage } from '../contexts/LanguageContext';
+import { useToast } from '../hooks/use-toast';
+import ComposeEmail from './ComposeEmail';
+import axios from 'axios';
+
+const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 
 const EmailView = () => {
   const { selectedEmail, deleteEmail, markAsUnread } = useEmail();
   const { t } = useLanguage();
+  const { toast } = useToast();
+  const [showReply, setShowReply] = useState(false);
+  const [showForward, setShowForward] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+
+  if (showReply) {
+    return (
+      <ComposeEmail 
+        replyTo={selectedEmail} 
+        onCancel={() => setShowReply(false)} 
+      />
+    );
+  }
+
+  if (showForward) {
+    return (
+      <ComposeEmail 
+        replyTo={{
+          ...selectedEmail,
+          subject: `Fwd: ${selectedEmail.subject}`,
+          from_email: '',
+          from_name: ''
+        }}
+        onCancel={() => setShowForward(false)} 
+      />
+    );
+  }
 
   if (!selectedEmail) {
     return (
@@ -43,12 +76,72 @@ const EmailView = () => {
       .slice(0, 2);
   };
 
-  const handleDelete = () => {
-    deleteEmail(selectedEmail.id);
+  const handleDelete = async () => {
+    if (deleting) return;
+    
+    setDeleting(true);
+    try {
+      await deleteEmail(selectedEmail.id);
+      toast({
+        title: "Success",
+        description: selectedEmail.folder === 'trash' 
+          ? "Email permanently deleted" 
+          : "Email moved to trash"
+      });
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to delete email",
+        variant: "destructive"
+      });
+    } finally {
+      setDeleting(false);
+    }
   };
 
-  const handleMarkUnread = () => {
-    markAsUnread(selectedEmail.id);
+  const handleMarkUnread = async () => {
+    try {
+      await markAsUnread(selectedEmail.id);
+      toast({
+        title: "Success",
+        description: "Email marked as unread"
+      });
+    } catch (error) {
+      toast({
+        title: "Error", 
+        description: "Failed to mark as unread",
+        variant: "destructive"
+      });
+    }
+  };
+
+  const downloadAttachment = async (filename, originalName) => {
+    try {
+      const response = await axios.get(`${BACKEND_URL}/api/files/download/${filename}`, {
+        responseType: 'blob'
+      });
+
+      // Create download link
+      const url = window.URL.createObjectURL(new Blob([response.data]));
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', originalName);
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+
+      toast({
+        title: "Success",
+        description: `${originalName} downloaded successfully`
+      });
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to download file",
+        variant: "destructive"
+      });
+    }
   };
 
   return (
@@ -72,8 +165,13 @@ const EmailView = () => {
                 variant="ghost"
                 size="sm"
                 className="text-red-400 hover:bg-red-500 hover:text-white"
+                disabled={deleting}
               >
-                <Trash2 className="w-4 h-4" />
+                {deleting ? (
+                  <div className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin"></div>
+                ) : (
+                  <Trash2 className="w-4 h-4" />
+                )}
               </Button>
             </div>
           </div>
@@ -81,44 +179,53 @@ const EmailView = () => {
           <div className="flex items-center space-x-4 mb-4">
             <Avatar className="h-12 w-12">
               <AvatarFallback className="bg-[#00FF88] text-black font-semibold text-lg">
-                {getInitials(selectedEmail.fromName)}
+                {getInitials(selectedEmail.from_name)}
               </AvatarFallback>
             </Avatar>
             
             <div className="flex-1">
               <div className="flex items-center space-x-2 mb-1">
-                <span className="font-semibold text-white">{selectedEmail.fromName}</span>
-                <span className="text-gray-400">&lt;{selectedEmail.from}&gt;</span>
+                <span className="font-semibold text-white">{selectedEmail.from_name}</span>
+                <span className="text-gray-400">&lt;{selectedEmail.from_email}&gt;</span>
               </div>
               <div className="text-sm text-gray-400">
                 <span className="font-medium">{t('to')}: </span>
-                <span>{selectedEmail.to}</span>
+                <span>{selectedEmail.to_email}</span>
               </div>
               <div className="text-sm text-gray-400">
                 <span className="font-medium">{t('date')}: </span>
-                <span>{formatDate(selectedEmail.date)}</span>
+                <span>{formatDate(selectedEmail.created_at)}</span>
               </div>
             </div>
           </div>
 
           {/* Attachments */}
-          {selectedEmail.attachments.length > 0 && (
+          {selectedEmail.attachments && selectedEmail.attachments.length > 0 && (
             <div className="border-t border-[#00B7EB] pt-4">
               <h4 className="text-sm font-medium text-white mb-3 flex items-center">
-                <Paperclip className="w-4 h-4 mr-2" />
+                <Download className="w-4 h-4 mr-2" />
                 {t('attachments')} ({selectedEmail.attachments.length})
               </h4>
               <div className="flex flex-wrap gap-2">
-                {selectedEmail.attachments.map((attachment, index) => (
-                  <Badge
-                    key={index}
-                    variant="outline"
-                    className="border-[#00FF88] text-[#00FF88] hover:bg-[#00FF88] hover:text-black cursor-pointer transition-colors"
-                  >
-                    <Download className="w-3 h-3 mr-1" />
-                    {attachment}
-                  </Badge>
-                ))}
+                {selectedEmail.attachments.map((attachment, index) => {
+                  // If attachment is just a string, it's the old format
+                  const isOldFormat = typeof attachment === 'string';
+                  const filename = isOldFormat ? attachment : attachment.filename;
+                  const originalName = isOldFormat ? attachment : attachment.original_name;
+                  
+                  return (
+                    <Button
+                      key={index}
+                      onClick={() => downloadAttachment(filename, originalName)}
+                      variant="outline"
+                      size="sm"
+                      className="border-[#00FF88] text-[#00FF88] hover:bg-[#00FF88] hover:text-black transition-colors"
+                    >
+                      <Download className="w-3 h-3 mr-1" />
+                      {originalName}
+                    </Button>
+                  );
+                })}
               </div>
             </div>
           )}
@@ -133,12 +240,16 @@ const EmailView = () => {
 
         {/* Actions */}
         <div className="flex items-center space-x-3">
-          <Button className="bg-gradient-to-r from-[#00FF88] to-[#00B7EB] text-black font-semibold hover:from-[#00B7EB] hover:to-[#00FF88] transition-all duration-300">
+          <Button 
+            onClick={() => setShowReply(true)}
+            className="bg-gradient-to-r from-[#00FF88] to-[#00B7EB] text-black font-semibold hover:from-[#00B7EB] hover:to-[#00FF88] transition-all duration-300"
+          >
             <Reply className="w-4 h-4 mr-2" />
             {t('reply')}
           </Button>
           
           <Button
+            onClick={() => setShowForward(true)}
             variant="outline"
             className="border-[#00B7EB] text-[#00B7EB] hover:bg-[#00B7EB] hover:text-black transition-colors"
           >
