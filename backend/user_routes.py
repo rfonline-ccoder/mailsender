@@ -30,7 +30,7 @@ async def register(user_data: UserCreate):
     )
     
     # Save to database
-    await db.users.insert_one(user.dict())
+    await db_conn.users.insert_one(user.dict())
     
     # Create access token
     access_token = create_access_token(data={"sub": user.id})
