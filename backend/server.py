@@ -14,6 +14,7 @@ from datetime import datetime
 from email_routes import router as email_router
 from user_routes import router as user_router
 from file_routes import router as file_router
+from drafts_routes import router as drafts_router
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
