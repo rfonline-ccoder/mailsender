@@ -6,7 +6,10 @@ from motor.motor_asyncio import AsyncIOMotorClient
 from models import Email, EmailCreate, EmailUpdate, EmailResponse, FolderCount
 from auth import get_current_user_id
 
-# MongoDB connection will be imported from server.py to avoid duplication
+# Get MongoDB connection from environment
+def get_db():
+    from server import db
+    return db
 
 router = APIRouter(prefix="/api/emails", tags=["emails"])
 
