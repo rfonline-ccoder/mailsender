@@ -1,24 +1,21 @@
 from fastapi import APIRouter, HTTPException, Depends
 from datetime import timedelta
 import os
-from motor.motor_asyncio import AsyncIOMotorClient
 from models import User, UserCreate, UserLogin, AuthResponse
 from auth import hash_password, verify_password, create_access_token, get_current_user_id
-
-# Get MongoDB connection from environment  
-def get_db():
-    from server import db
-    return db
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import select
+from backend.db import get_session
+from backend.orm_models import UserORM
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
 @router.post("/register", response_model=AuthResponse)
-async def register(user_data: UserCreate):
+async def register(user_data: UserCreate, session: AsyncSession = Depends(get_session)):
     """Register a new user."""
     
     # Check if user already exists
-    db_conn = get_db()
-    existing_user = await db_conn.users.find_one({"email": user_data.email})
+    existing_user = (await session.execute(select(UserORM).where(UserORM.email == user_data.email))).scalar_one_or_none()
     if existing_user:
         raise HTTPException(status_code=400, detail="Email already registered")
     
@@ -30,7 +27,9 @@ async def register(user_data: UserCreate):
     )
     
     # Save to database
-    await db_conn.users.insert_one(user.dict())
+    db_user = UserORM(id=user.id, email=user.email, password_hash=user.password_hash, name=user.name)
+    session.add(db_user)
+    await session.commit()
     
     # Create access token
     access_token = create_access_token(data={"sub": user.id})
@@ -45,43 +44,39 @@ async def register(user_data: UserCreate):
     )
 
 @router.post("/login", response_model=AuthResponse)
-async def login(user_credentials: UserLogin):
+async def login(user_credentials: UserLogin, session: AsyncSession = Depends(get_session)):
     """Login user."""
     
     # Find user
-    db_conn = get_db()
-    user = await db_conn.users.find_one({"email": user_credentials.email})
-    if not user:
+    result = await session.execute(select(UserORM).where(UserORM.email == user_credentials.email))
+    user_row = result.scalar_one_or_none()
+    if not user_row:
         raise HTTPException(status_code=401, detail="Invalid email or password")
     
     # Verify password
-    if not verify_password(user_credentials.password, user["password_hash"]):
+    if not verify_password(user_credentials.password, user_row.password_hash):
         raise HTTPException(status_code=401, detail="Invalid email or password")
     
     # Create access token
-    access_token = create_access_token(data={"sub": user["id"]})
+    access_token = create_access_token(data={"sub": user_row.id})
     
     return AuthResponse(
         access_token=access_token,
-        user={
-            "id": user["id"],
-            "email": user["email"],
-            "name": user["name"]
-        }
+        user={"id": user_row.id, "email": user_row.email, "name": user_row.name}
     )
 
 @router.get("/me")
-async def get_current_user(user_id: str = Depends(get_current_user_id)):
+async def get_current_user(user_id: str = Depends(get_current_user_id), session: AsyncSession = Depends(get_session)):
     """Get current user info."""
     
-    db_conn = get_db()
-    user = await db_conn.users.find_one({"id": user_id})
-    if not user:
+    result = await session.execute(select(UserORM).where(UserORM.id == user_id))
+    user_row = result.scalar_one_or_none()
+    if not user_row:
         raise HTTPException(status_code=404, detail="User not found")
     
     return {
-        "id": user["id"],
-        "email": user["email"],
-        "name": user["name"],
-        "created_at": user["created_at"]
+        "id": user_row.id,
+        "email": user_row.email,
+        "name": user_row.name,
+        "created_at": user_row.created_at
     }

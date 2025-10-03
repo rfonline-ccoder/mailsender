@@ -68,3 +68,30 @@ class AuthResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"
     user: dict
+
+
+class MailAccountCreate(BaseModel):
+    email: EmailStr
+    display_name: Optional[str] = None
+    username: str
+    password: str
+    imap_host: Optional[str] = None
+    imap_port: Optional[int] = None
+    imap_ssl: Optional[bool] = True
+    smtp_host: str
+    smtp_port: int
+    smtp_starttls: Optional[bool] = True
+
+
+class MailAccountResponse(BaseModel):
+    id: str
+    email: EmailStr
+    display_name: Optional[str]
+    username: str
+    imap_host: Optional[str]
+    imap_port: Optional[int]
+    imap_ssl: Optional[bool]
+    smtp_host: str
+    smtp_port: int
+    smtp_starttls: Optional[bool]
+    created_at: datetime

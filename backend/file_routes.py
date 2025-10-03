@@ -10,7 +10,7 @@ from auth import get_current_user_id
 router = APIRouter(prefix="/api/files", tags=["files"])
 
 # Create uploads directory
-UPLOAD_DIR = Path("/app/uploads")
+UPLOAD_DIR = Path("./uploads")
 UPLOAD_DIR.mkdir(exist_ok=True)
 
 # Maximum file size (10MB)
