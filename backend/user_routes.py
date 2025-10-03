@@ -49,7 +49,8 @@ async def login(user_credentials: UserLogin):
     """Login user."""
     
     # Find user
-    user = await db.users.find_one({"email": user_credentials.email})
+    db_conn = get_db()
+    user = await db_conn.users.find_one({"email": user_credentials.email})
     if not user:
         raise HTTPException(status_code=401, detail="Invalid email or password")
     
