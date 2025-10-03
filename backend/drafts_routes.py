@@ -5,10 +5,10 @@ from models import Email, EmailCreate, EmailResponse
 from auth import get_current_user_id
 import os
 
-# MongoDB connection
-mongo_url = os.environ['MONGO_URL']
-client = AsyncIOMotorClient(mongo_url)
-db = client[os.environ['DB_NAME']]
+# Get MongoDB connection from environment
+def get_db():
+    from server import db
+    return db
 
 router = APIRouter(prefix="/api/drafts", tags=["drafts"])
 
