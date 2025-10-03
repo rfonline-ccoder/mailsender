@@ -74,7 +74,8 @@ async def login(user_credentials: UserLogin):
 async def get_current_user(user_id: str = Depends(get_current_user_id)):
     """Get current user info."""
     
-    user = await db.users.find_one({"id": user_id})
+    db_conn = get_db()
+    user = await db_conn.users.find_one({"id": user_id})
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
     
