@@ -40,7 +40,7 @@ async def save_draft(
     )
     
     # Save to database
-    result = await db.emails.insert_one(draft.dict())
+    result = await db_conn.emails.insert_one(draft.dict())
     
     return EmailResponse(**draft.dict())
 
