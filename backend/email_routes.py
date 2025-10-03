@@ -168,12 +168,13 @@ async def reply_to_email(
     """Reply to an email."""
     
     # Get original email
-    original_email = await db.emails.find_one({"id": email_id, "user_id": user_id})
+    db_conn = get_db()
+    original_email = await db_conn.emails.find_one({"id": email_id, "user_id": user_id})
     if not original_email:
         raise HTTPException(status_code=404, detail="Original email not found")
     
     # Get current user info
-    user = await db.users.find_one({"id": user_id})
+    user = await db_conn.users.find_one({"id": user_id})
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
     
