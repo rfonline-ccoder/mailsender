@@ -10,6 +10,9 @@ from typing import List
 import uuid
 from datetime import datetime
 
+# Import new routes
+from email_routes import router as email_router
+from user_routes import router as user_router
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
@@ -20,13 +23,12 @@ client = AsyncIOMotorClient(mongo_url)
 db = client[os.environ['DB_NAME']]
 
 # Create the main app without a prefix
-app = FastAPI()
+app = FastAPI(title="Email Client API", version="1.0.0")
 
-# Create a router with the /api prefix
+# Create a router with the /api prefix for legacy routes
 api_router = APIRouter(prefix="/api")
 
-
-# Define Models
+# Define Models (keep for backward compatibility)
 class StatusCheck(BaseModel):
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     client_name: str
@@ -35,10 +37,10 @@ class StatusCheck(BaseModel):
 class StatusCheckCreate(BaseModel):
     client_name: str
 
-# Add your routes to the router instead of directly to app
+# Add legacy routes
 @api_router.get("/")
 async def root():
-    return {"message": "Hello World"}
+    return {"message": "Email Client API v1.0"}
 
 @api_router.post("/status", response_model=StatusCheck)
 async def create_status_check(input: StatusCheckCreate):
@@ -52,8 +54,10 @@ async def get_status_checks():
     status_checks = await db.status_checks.find().to_list(1000)
     return [StatusCheck(**status_check) for status_check in status_checks]
 
-# Include the router in the main app
+# Include all routers
 app.include_router(api_router)
+app.include_router(email_router)
+app.include_router(user_router)
 
 app.add_middleware(
     CORSMiddleware,
