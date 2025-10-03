@@ -47,7 +47,8 @@ async def get_email(
 ):
     """Get a specific email."""
     
-    email = await db.emails.find_one({"id": email_id, "user_id": user_id})
+    db_conn = get_db()
+    email = await db_conn.emails.find_one({"id": email_id, "user_id": user_id})
     if not email:
         raise HTTPException(status_code=404, detail="Email not found")
     
