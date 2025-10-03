@@ -17,7 +17,8 @@ async def register(user_data: UserCreate):
     """Register a new user."""
     
     # Check if user already exists
-    existing_user = await db.users.find_one({"email": user_data.email})
+    db_conn = get_db()
+    existing_user = await db_conn.users.find_one({"email": user_data.email})
     if existing_user:
         raise HTTPException(status_code=400, detail="Email already registered")
     
