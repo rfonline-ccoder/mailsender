@@ -193,7 +193,7 @@ async def reply_to_email(
     )
     
     # Save to database
-    await db.emails.insert_one(reply_email.dict())
+    await db_conn.emails.insert_one(reply_email.dict())
     
     return EmailResponse(**reply_email.dict())
 
