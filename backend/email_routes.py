@@ -103,13 +103,13 @@ async def update_email(
     update_data = {k: v for k, v in email_update.dict().items() if v is not None}
     
     if update_data:
-        await db.emails.update_one(
+        await db_conn.emails.update_one(
             {"id": email_id, "user_id": user_id},
             {"$set": update_data}
         )
     
     # Get updated email
-    updated_email = await db.emails.find_one({"id": email_id, "user_id": user_id})
+    updated_email = await db_conn.emails.find_one({"id": email_id, "user_id": user_id})
     return EmailResponse(**updated_email)
 
 @router.delete("/{email_id}")
